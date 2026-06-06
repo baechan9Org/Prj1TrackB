@@ -1,0 +1,13 @@
+{
+  "orgName": "baechangwook company",
+  "edition": "Developer",
+  "features": ["EnableSetPasswordInApi","ServiceCloud"],
+  "settings": {
+    "lightningExperienceSettings": {
+      "enableS1DesktopEnabled": true
+    },
+    "mobileSettings": {
+      "enableS1EncryptedStoragePref2": false
+    }
+  }
+}
