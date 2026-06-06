@@ -46,3 +46,9 @@ $RECYCLE.BIN/
 **/__pycache__/
 **/.venv/
 **/venv/
+
+# Proto branch - prototyping artifacts
+proto/
+*-proto/
+*.proto-backup
+proto-*.json
