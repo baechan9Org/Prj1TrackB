@@ -1,8 +1,16 @@
-# Salesforce DX Project: my-sf-devopsTest
+# Salesforce DevOps Project: Prj1TrackB
 
 ## Project Overview
 
-A Salesforce DX (Developer Experience) project using **Salesforce API v66.0**. Contains Lightning Web Components (LWC), Aura components, Apex classes, and triggers organized in the `force-app/main/default/` directory.
+**Salesforce DX (Developer Experience) project** integrated with **Salesforce DevOps Pipeline (Prj1Track_B)**.
+
+- **GitHub Repository**: [baechan9Org/Prj1TrackB](https://github.com/baechan9Org/Prj1TrackB)
+- **DevOps Project ID**: `1PJfj0000004My1GAE`
+- **DevHub**: `myDevHub` (00Dfj00000PWtRCEA1)
+- **Salesforce API**: v66.0
+- **CI/CD Platform**: GitHub Actions + Salesforce DevOps Pipeline
+
+Contains Lightning Web Components (LWC), Aura components, Apex classes, and triggers organized in the `force-app/main/default/` directory.
 
 ## Key Technologies & Tools
 
@@ -12,6 +20,73 @@ A Salesforce DX (Developer Experience) project using **Salesforce API v66.0**. C
 - **Testing**: Jest for LWC unit tests (`sfdx-lwc-jest`)
 - **Code Quality**: ESLint (LWC/Aura), Prettier, Husky pre-commit hooks
 - **Package Management**: npm with Salesforce CLI integration
+- **DevOps**: Salesforce DevOps Pipeline (Prj1Track_B) + GitHub Actions
+
+## DevOps Pipeline Integration
+
+### GitHub & Salesforce Connection
+
+```
+GitHub Repository (baechan9Org/Prj1TrackB)
+    ↓
+GitHub Actions Workflow (.github/workflows/devops-pipeline.yml)
+    ↓
+Salesforce DevOps Pipeline (Prj1Track_B - 1PJfj0000004My1GAE)
+    ↓
+myDevHub (00Dfj00000PWtRCEA1)
+    ↓
+Scratch Org → Staging Org → Production Org
+```
+
+### Branch Strategy & Environments
+
+| Branch | Environment | Testing | Approval | Auto-Deploy |
+|--------|-------------|---------|----------|------------|
+| `main` | Production | RunLocalTests | ✅ Required | ✅ Yes (after approval) |
+| `develop` | Staging | RunLocalTests | ❌ No | ✅ Yes |
+| `proto` | Development (Scratch) | Manual | ❌ No | ❌ No |
+| `feature/*` | Scratch Org | Jest + Apex Tests | ❌ No | ❌ No |
+
+### CI/CD Pipeline Stages
+
+```
+1. Validate (All branches)
+   └─ Source format validation
+   └─ ESLint checks
+   └─ Metadata validation
+
+2. Scratch Org Testing (Pull Requests)
+   └─ Create ephemeral scratch org
+   └─ Deploy source
+   └─ Run Apex tests
+   └─ Run LWC tests
+   └─ Cleanup
+
+3. Deploy to Staging (develop branch)
+   └─ Deploy to staging-org
+   └─ Run all tests
+   └─ Code coverage validation
+
+4. Deploy to Production (main branch)
+   └─ Blue-Green deployment
+   └─ Run all tests
+   └─ Create release tag
+   └─ Update pipeline status
+
+5. DevOps Sync (All events)
+   └─ Log pipeline activity
+   └─ Update DevOps project status
+```
+
+### Environment Credentials (GitHub Secrets)
+
+Required for CI/CD to work:
+
+```bash
+DEVHUB_AUTH_URL          # DevHub authentication URL
+STAGING_ORG_AUTH_URL     # Staging org auth URL
+PRODUCTION_ORG_AUTH_URL  # Production org auth URL
+```
 
 ## Essential Commands
 

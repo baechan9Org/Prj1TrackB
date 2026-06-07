@@ -5,8 +5,24 @@
       "default": true
     }
   ],
-  "name": "my-sf-devopsTest",
+  "name": "Prj1TrackB",
   "namespace": "",
   "sfdcLoginUrl": "https://login.salesforce.com",
-  "sourceApiVersion": "66.0"
+  "sourceApiVersion": "66.0",
+  "devHubUsername": "myDevHub",
+  "devOpsProject": {
+    "id": "1PJfj0000004My1GAE",
+    "name": "Prj1Track_B",
+    "devHub": "00Dfj00000PWtRCEA1"
+  },
+  "repository": {
+    "url": "https://github.com/baechan9Org/Prj1TrackB.git",
+    "owner": "baechan9Org",
+    "name": "Prj1TrackB",
+    "branches": {
+      "develop": "develop",
+      "main": "main",
+      "proto": "proto"
+    }
+  }
 }

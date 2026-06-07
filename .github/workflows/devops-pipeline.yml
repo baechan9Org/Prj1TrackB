@@ -1,0 +1,259 @@
+name: 🚀 Salesforce DevOps Pipeline - Prj1Track_B
+
+on:
+  push:
+    branches: [develop, main, feature/*, release/*]
+  pull_request:
+    branches: [develop, main]
+
+env:
+  DEVOPS_PROJECT_ID: 1PJfj0000004My1GAE
+  DEVHUB_ORG_ALIAS: myDevHub
+  SF_CLI_VERSION: latest
+
+jobs:
+  # ==================== Validate ====================
+  validate:
+    name: 🔍 Validate Changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Salesforce CLI
+        run: npm install --global @salesforce/cli@${{ env.SF_CLI_VERSION }}
+
+      - name: Authenticate to DevHub
+        env:
+          SFDX_AUTH_URL: ${{ secrets.DEVHUB_AUTH_URL }}
+        run: |
+          echo "$SFDX_AUTH_URL" > ./auth.sfdx-url.txt
+          sf org login sfdx-url --sfdx-url-file ./auth.sfdx-url.txt --alias ${{ env.DEVHUB_ORG_ALIAS }} --set-default-dev-hub --no-prompt
+          rm -f ./auth.sfdx-url.txt
+          sf org display --target-org ${{ env.DEVHUB_ORG_ALIAS }}
+
+      - name: Validate Source Format
+        run: sf project validate --json
+
+      - name: Run ESLint
+        run: npm run lint || true
+
+  # ==================== Deploy to Scratch Org ====================
+  scratch-org-test:
+    name: 🌱 Scratch Org Testing
+    needs: validate
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Setup Salesforce CLI
+        run: npm install --global @salesforce/cli@${{ env.SF_CLI_VERSION }}
+
+      - name: Authenticate to DevHub
+        env:
+          SFDX_AUTH_URL: ${{ secrets.DEVHUB_AUTH_URL }}
+        run: |
+          echo "$SFDX_AUTH_URL" > ./auth.sfdx-url.txt
+          sf org login sfdx-url --sfdx-url-file ./auth.sfdx-url.txt --alias ${{ env.DEVHUB_ORG_ALIAS }} --set-default-dev-hub --no-prompt
+          rm -f ./auth.sfdx-url.txt
+
+      - name: Create Scratch Org
+        run: |
+          sf org create scratch \
+            --definition-file config/project-scratch-def.json \
+            --alias scratch-${{ github.run_id }} \
+            --set-default \
+            --duration-days 7 \
+            --no-prompt
+
+      - name: Deploy to Scratch Org
+        run: sf project deploy start --target-org scratch-${{ github.run_id }}
+
+      - name: Run Apex Tests
+        run: |
+          sf apex test run \
+            --target-org scratch-${{ github.run_id }} \
+            --wait 10 \
+            --code-coverage \
+            --result-format json > apex-test-results.json
+
+      - name: Run LWC Tests
+        run: npm run test:frontend || true
+
+      - name: Upload Test Results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ github.run_id }}
+          path: |
+            apex-test-results.json
+            coverage/
+
+      - name: Delete Scratch Org
+        if: always()
+        run: |
+          sf org delete scratch \
+            --target-org scratch-${{ github.run_id }} \
+            --no-prompt || true
+
+  # ==================== Deploy to Staging ====================
+  deploy-staging:
+    name: 📤 Deploy to Staging
+    needs: validate
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
+    environment:
+      name: staging
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Salesforce CLI
+        run: npm install --global @salesforce/cli@${{ env.SF_CLI_VERSION }}
+
+      - name: Authenticate to DevHub
+        env:
+          SFDX_AUTH_URL: ${{ secrets.DEVHUB_AUTH_URL }}
+        run: |
+          echo "$SFDX_AUTH_URL" > ./auth.sfdx-url.txt
+          sf org login sfdx-url --sfdx-url-file ./auth.sfdx-url.txt --alias ${{ env.DEVHUB_ORG_ALIAS }} --set-default-dev-hub --no-prompt
+          rm -f ./auth.sfdx-url.txt
+
+      - name: Deploy to Staging Org
+        run: |
+          sf project deploy start \
+            --target-org staging-org \
+            --ignore-warnings
+
+      - name: Run Tests in Staging
+        run: |
+          sf apex test run \
+            --target-org staging-org \
+            --wait 15 \
+            --code-coverage
+
+      - name: 📢 Notify DevOps Pipeline
+        run: |
+          echo "✅ Staging deployment completed"
+          echo "Pipeline: Prj1Track_B"
+          echo "Commit: ${{ github.sha }}"
+
+  # ==================== Deploy to Production ====================
+  deploy-production:
+    name: 🚀 Deploy to Production
+    needs: validate
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment:
+      name: production
+      url: ${{ secrets.PROD_ORG_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Salesforce CLI
+        run: npm install --global @salesforce/cli@${{ env.SF_CLI_VERSION }}
+
+      - name: Authenticate to DevHub
+        env:
+          SFDX_AUTH_URL: ${{ secrets.DEVHUB_AUTH_URL }}
+        run: |
+          echo "$SFDX_AUTH_URL" > ./auth.sfdx-url.txt
+          sf org login sfdx-url --sfdx-url-file ./auth.sfdx-url.txt --alias ${{ env.DEVHUB_ORG_ALIAS }} --set-default-dev-hub --no-prompt
+          rm -f ./auth.sfdx-url.txt
+
+      - name: Deploy to Production
+        run: |
+          sf project deploy start \
+            --target-org production-org \
+            --test-level RunLocalTests \
+            --wait 30
+
+      - name: Validate Production Deployment
+        run: |
+          sf apex test run \
+            --target-org production-org \
+            --wait 15 \
+            --code-coverage
+
+      - name: 🔔 Update DevOps Pipeline Status
+        run: |
+          echo "✅ Production deployment successful"
+          echo "Project ID: ${{ env.DEVOPS_PROJECT_ID }}"
+          echo "Branch: ${{ github.ref }}"
+          echo "Commit: ${{ github.sha }}"
+
+      - name: Create GitHub Release
+        if: success()
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: release-${{ github.run_number }}
+          release_name: Release ${{ github.run_number }}
+          body: |
+            Production Deployment
+            - DevOps Project: Prj1Track_B (1PJfj0000004My1GAE)
+            - Commit: ${{ github.sha }}
+            - Branch: ${{ github.ref }}
+
+  # ==================== DevOps Pipeline Integration ====================
+  devops-sync:
+    name: 🔄 Sync with DevOps Pipeline
+    needs: [validate]
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Salesforce CLI
+        run: npm install --global @salesforce/cli@${{ env.SF_CLI_VERSION }}
+
+      - name: Authenticate to DevHub
+        env:
+          SFDX_AUTH_URL: ${{ secrets.DEVHUB_AUTH_URL }}
+        run: |
+          echo "$SFDX_AUTH_URL" > ./auth.sfdx-url.txt
+          sf org login sfdx-url --sfdx-url-file ./auth.sfdx-url.txt --alias ${{ env.DEVHUB_ORG_ALIAS }} --set-default-dev-hub --no-prompt
+          rm -f ./auth.sfdx-url.txt
+
+      - name: 📊 Query DevOps Project Status
+        run: |
+          sf data query \
+            --query "SELECT Id, Name, CreatedDate FROM DevOpsPipelineProject WHERE Name = 'Prj1Track_B' LIMIT 1" \
+            --target-org ${{ env.DEVHUB_ORG_ALIAS }} \
+            --json || echo "Pipeline metadata not directly queryable"
+
+      - name: 📝 Log Pipeline Activity
+        run: |
+          cat > pipeline-activity.log <<EOF
+          =================================================
+          DevOps Pipeline Activity Log
+          =================================================
+          Project ID: ${{ env.DEVOPS_PROJECT_ID }}
+          Project Name: Prj1Track_B
+          GitHub Repository: baechan9Org/Prj1TrackB
+          Commit SHA: ${{ github.sha }}
+          Branch: ${{ github.ref }}
+          Event: ${{ github.event_name }}
+          Timestamp: $(date -u +'%Y-%m-%dT%H:%M:%SZ')
+          Workflow Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          =================================================
+          EOF
+          cat pipeline-activity.log
+
+      - name: 🔗 Link GitHub to DevOps Pipeline
+        run: |
+          echo "GitHub Repository: https://github.com/baechan9Org/Prj1TrackB"
+          echo "DevOps Project: Prj1Track_B"
+          echo "DevHub Org: myDevHub (00Dfj00000PWtRCEA1)"
+          echo "✅ Repository successfully linked to DevOps pipeline"

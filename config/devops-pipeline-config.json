@@ -1,0 +1,83 @@
+{
+  "devOpsProject": {
+    "projectId": "1PJfj0000004My1GAE",
+    "projectName": "Prj1Track_B",
+    "devHubOrgId": "00Dfj00000PWtRCEA1",
+    "devHubOrgName": "myDevHub",
+    "devHubUsername": "changwook.bae.823f2e5b63ae@agentforce.com",
+    "instanceUrl": "https://orgfarm-edf743f313-dev-ed.develop.my.salesforce.com",
+    "apiVersion": "66.0"
+  },
+  "gitHubRepository": {
+    "owner": "baechan9Org",
+    "name": "Prj1TrackB",
+    "url": "https://github.com/baechan9Org/Prj1TrackB.git",
+    "defaultBranch": "main",
+    "protectedBranches": ["main", "develop"],
+    "branches": {
+      "main": {
+        "name": "main",
+        "environment": "production",
+        "requiresApproval": true,
+        "runTests": true
+      },
+      "develop": {
+        "name": "develop",
+        "environment": "staging",
+        "requiresApproval": false,
+        "runTests": true
+      },
+      "proto": {
+        "name": "proto",
+        "environment": "development",
+        "requiresApproval": false,
+        "runTests": false
+      }
+    }
+  },
+  "environments": {
+    "development": {
+      "orgType": "ScratchOrg",
+      "duration": 7,
+      "features": ["AgentForce", "DataCloud", "LoyaltyManagement"],
+      "namespace": ""
+    },
+    "staging": {
+      "orgType": "SandboxOrg",
+      "name": "staging-org",
+      "testLevel": "RunLocalTests"
+    },
+    "production": {
+      "orgType": "ProductionOrg",
+      "name": "production-org",
+      "testLevel": "RunLocalTests",
+      "deploymentMethod": "BlueGreen"
+    }
+  },
+  "cicdPipeline": {
+    "platform": "GitHub Actions",
+    "workflowFile": ".github/workflows/devops-pipeline.yml",
+    "triggers": {
+      "pullRequest": {
+        "branches": ["develop", "main"],
+        "jobs": ["validate", "scratch-org-test"]
+      },
+      "push": {
+        "develop": ["validate", "scratch-org-test", "deploy-staging"],
+        "main": ["validate", "deploy-production"]
+      }
+    }
+  },
+  "packageManagement": {
+    "packageName": "Prj1TrackB",
+    "packageType": "Unmanaged",
+    "versionControl": "git",
+    "packageDirectories": ["force-app"]
+  },
+  "metadata": {
+    "created": "2026-06-07",
+    "lastModified": "2026-06-07",
+    "modifiedBy": "baechan9",
+    "description": "DevOps Pipeline configuration for Prj1Track_B connected to GitHub repository baechan9Org/Prj1TrackB"
+  }
+}
